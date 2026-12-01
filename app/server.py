@@ -2,6 +2,7 @@
 
 单首作品、内存态；接口：
   GET  /                对位页
+  GET  /reader          读谱页（读屏用；与对位页同步同一份内存态）
   GET  /api/state       当前完整状态
   POST /api/song        录入唱词与两段旋律，生成首次对位
   POST /api/lock        锁定/解锁某个字的起拍
@@ -12,6 +13,7 @@
 from __future__ import annotations
 
 import threading
+import uuid
 
 from flask import Flask, jsonify, render_template, request
 
@@ -30,8 +32,24 @@ from core import (
 app = Flask(__name__)
 _lock = threading.Lock()
 
-# STATE: lyrics=[str], voices={"A":[Note], "B":[Note]}, alignment=[int], locked=[bool]
+# STATE: songId=int, revision=int, lyrics=[str], voices={"A":[Note], "B":[Note]},
+#        alignment=[int], locked=[bool]
+# songId 标识"这是哪一次录入"（重新录入即换号），revision 标识同一首谱的第几次改动。
+# instance 标识服务进程，便于读谱页在服务重启后也按新谱处理。
 STATE: dict | None = None
+_song_seq = 0
+INSTANCE = uuid.uuid4().hex[:12]
+
+
+def _voice_snapshot(notes) -> dict:
+    """音符按时值累计起点；相邻同高音符也各自带 start，读谱端据此报"起音"。"""
+    out, pos = [], 0
+    for n in notes:
+        item = n.to_dict()
+        item["start"] = pos
+        pos += n.dur
+        out.append(item)
+    return {"notes": out, "onsets": sorted(onset_set(notes))}
 
 
 def _snapshot() -> dict:
@@ -39,13 +57,13 @@ def _snapshot() -> dict:
     a, b = STATE["voices"]["A"], STATE["voices"]["B"]
     shared = shared_onsets(a, b)
     return {
+        "instance": INSTANCE,
+        "songId": STATE["songId"],
+        "revision": STATE["revision"],
         "lyrics": STATE["lyrics"],
         "totalGrids": total_grids(a),
         "voices": {
-            name: {
-                "notes": [n.to_dict() for n in notes],
-                "onsets": sorted(onset_set(notes)),
-            }
+            name: _voice_snapshot(notes)
             for name, notes in STATE["voices"].items()
         },
         "sharedOnsets": shared,
@@ -63,17 +81,30 @@ def index():
     return render_template("index.html")
 
 
+@app.get("/reader")
+def reader():
+    return render_template("reader.html")
+
+
+@app.after_request
+def _no_store(resp):
+    # 读谱页靠轮询同步，避免浏览器缓存 /api/state 的旧快照
+    if resp.mimetype == "application/json":
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @app.get("/api/state")
 def get_state():
     with _lock:
         if STATE is None:
-            return jsonify({"ok": True, "empty": True})
+            return jsonify({"ok": True, "empty": True, "instance": INSTANCE})
         return jsonify({"ok": True, "empty": False, "state": _snapshot()})
 
 
 @app.post("/api/song")
 def create_song():
-    global STATE
+    global STATE, _song_seq
     data = request.get_json(force=True)
     lyrics = [ch for ch in (data.get("lyrics") or "") if not ch.isspace()]
     if not lyrics:
@@ -96,7 +127,10 @@ def create_song():
             f"共有起拍只有 {len(shared)} 个，少于唱词字数 {len(lyrics)}，无法逐字落拍",
         )
     with _lock:
+        _song_seq += 1
         STATE = {
+            "songId": _song_seq,
+            "revision": 0,
             "lyrics": lyrics,
             "voices": {"A": va, "B": vb},
             "alignment": align,
@@ -155,6 +189,7 @@ def edit():
 
         STATE["voices"][voice] = new_notes
         STATE["alignment"] = new_align
+        STATE["revision"] += 1
         return jsonify({"ok": True, "moved": moved, "state": _snapshot()})
 
 

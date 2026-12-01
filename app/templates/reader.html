@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>读谱页</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <h1>读谱页 <a class="backlink" href="/">返回对位页</a></h1>
+  <p class="hint" id="help">
+    键盘：← / → 逐格前后读；↑ / ↓（或 PageUp / PageDown）跳到本声部上一 / 下一音符起点；
+    A / B 切换高声部 / 低声部（停在同一格）；Home / End 到第一 / 最后一格；R 重读当前格。
+    助教在另一页改谱时会自动同步，等更新期间仍可用键盘读上次收到的谱。
+  </p>
+
+  <section class="card reader-card">
+    <p class="reader-status"><span id="connection" role="status">正在连接…</span>
+      <span class="muted" id="songMeta"></span></p>
+    <div id="reader" tabindex="0" role="application" aria-label="读谱区"
+         aria-describedby="help">
+      <p id="position">第 0 格 · 高声部</p>
+      <p id="reading">还没有收到谱。</p>
+    </div>
+    <div class="reader-controls">
+      <button type="button" id="prevGrid" aria-keyshortcuts="ArrowLeft">上一格（←）</button>
+      <button type="button" id="nextGrid" aria-keyshortcuts="ArrowRight">下一格（→）</button>
+      <button type="button" id="prevOnset" aria-keyshortcuts="ArrowUp">上一音符起点（↑）</button>
+      <button type="button" id="nextOnset" aria-keyshortcuts="ArrowDown">下一音符起点（↓）</button>
+      <button type="button" id="voiceA" aria-keyshortcuts="A" aria-pressed="true">高声部（A）</button>
+      <button type="button" id="voiceB" aria-keyshortcuts="B" aria-pressed="false">低声部（B）</button>
+      <button type="button" id="reread" aria-keyshortcuts="R">重读（R）</button>
+    </div>
+    <p class="hint">上方文字会随键盘位置更新；读屏软件会朗读同一内容。位置和声部在助教改谱后保持不变。</p>
+  </section>
+
+  <div id="speech" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+  <!-- 仅视觉提示"谱已更新"，不参与朗读，避免打断团员 -->
+  <p id="liveSync" class="hint sync-hint" aria-hidden="true"></p>
+  <script src="{{ url_for('static', filename='reader-core.js') }}"></script>
+  <script src="{{ url_for('static', filename='reader.js') }}"></script>
+</body>
+</html>

@@ -57,3 +57,25 @@ button:hover { background: #245bd0; }
 }
 .slot.word.locked { background: #d97706; }
 #result { margin-top: 10px; font-size: 14px; }
+
+/* 读谱页 */
+.backlink { font-size: 13px; font-weight: normal; margin-left: 10px; color: #2f6fed; }
+.reader-card { max-width: 860px; }
+.reader-status { font-size: 13px; color: #445; margin: 0 0 10px; display: flex; gap: 10px; flex-wrap: wrap; }
+#reader {
+  border: 2px dashed #b9c3d3; border-radius: 8px; padding: 12px 14px;
+  background: #fbfcfe; margin-bottom: 12px;
+}
+#reader:focus { outline: 3px solid #2f6fed; outline-offset: 2px; background: #f2f6ff; }
+#position { margin: 0 0 6px; font-size: 14px; color: #556; }
+#reading { margin: 0; font-size: 18px; line-height: 1.6; }
+.reader-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+.reader-controls button { background: #eef1f6; color: #223; font-size: 13px; padding: 7px 12px; }
+.reader-controls button[aria-pressed="true"] { background: #2f6fed; color: #fff; }
+.reader-controls button:hover { background: #dfe6f2; }
+.reader-controls button[aria-pressed="true"]:hover { background: #245bd0; }
+.sr-only {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.sync-hint { min-height: 1.2em; margin: 6px 0 0; color: #1c8a4b; }

@@ -97,3 +97,44 @@ def test_merge_forces_minimal_movement(client):
 def test_edit_requires_song(client):
     r = client.post("/api/edit", json={"voice": "A", "op": "merge", "index": 0})
     assert r.status_code == 409
+
+
+# ---------------------------------------------------------------- 读谱页支持
+
+def test_reader_page_served(client):
+    r = client.get("/reader")
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    assert "读谱" in html and "reader-core.js" in html and 'aria-live="assertive"' in html
+
+
+def test_snapshot_has_reader_fields(client):
+    st = create(client).get_json()["state"]
+    assert st["revision"] == 0 and isinstance(st["songId"], int) and st["instance"]
+    a = st["voices"]["A"]["notes"]
+    # 每个音符都带起点（相邻同高音符起点各算各的）
+    pos = 0
+    for n in a:
+        assert n["start"] == pos
+        pos += n["dur"]
+
+    # 拆分后 revision 增加，新增音符带起点
+    r = client.post("/api/edit", json={"voice": "A", "op": "split", "index": 0, "offset": 1})
+    body = r.get_json()
+    assert body["state"]["revision"] == 1
+    assert body["state"]["songId"] == st["songId"]
+    assert [n["start"] for n in body["state"]["voices"]["A"]["notes"]] == [0, 1, 2, 4, 6, 8, 10, 12, 14]
+
+
+def test_resong_gets_new_id(client):
+    first = create(client).get_json()["state"]
+    second = create(client).get_json()["state"]
+    assert second["songId"] != first["songId"]
+    assert second["revision"] == 0
+    assert client.post("/api/reset").status_code == 200
+    assert client.get("/api/state").get_json()["empty"] is True
+
+
+def test_state_not_cached(client):
+    r = client.get("/api/state")
+    assert r.headers.get("Cache-Control") == "no-store"
